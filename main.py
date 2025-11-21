@@ -50,6 +50,13 @@ class LoveMessage(BaseModel):
     )
 
 
+class ImageQuestionAnswer(BaseModel):
+    answer: str = Field(
+        ...,
+        description="Answer to the user's question about the image(s).",
+    )
+
+
 async def generate_chat_followups(
     screenshots: Optional[List[UploadFile]] = None,
     tone: Optional[str] = None,
@@ -141,4 +148,50 @@ async def get_today_love_msg_greeting():
         raise ValueError(refusal or "Model response could not be parsed.")
 
     return choice.parsed.message
+
+
+async def answer_image_question(
+    images: Optional[List[UploadFile]] = None,
+    question: Optional[str] = None,
+):
+    """
+    Answer a question about one or more images using OpenAI vision.
+    """
+    image_content = await _file_to_image_content(images)
+    if not image_content:
+        raise ValueError("No usable images were provided.")
+    
+    if not question or not question.strip():
+        raise ValueError("A question is required.")
+
+    prompt = f"""
+        You will see one or more images. The user has a question about these images.
+        
+        User's question: {question.strip()}
+        
+        Please provide a clear, helpful, and detailed answer based on what you see in the image(s).
+        Be specific and reference details from the images when relevant.
+        """
+
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant that analyzes images and answers questions about them with accuracy and detail."},
+        {"role": "user", "content": [{"type": "text", "text": prompt}] + image_content},
+    ]
+
+    response = await client.beta.chat.completions.parse(
+        model="gpt-4o-mini",
+        messages=messages,
+        max_tokens=500,
+        temperature=0.7,
+        response_format=ImageQuestionAnswer,
+    )
+
+    choice = response.choices[0].message
+
+    if not choice.parsed:
+        refusal = getattr(choice, "refusal", None)
+        raise ValueError(refusal or "Model response could not be parsed.")
+
+    return choice.parsed.answer
+
 

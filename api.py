@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 from config import settings
-from main import get_today_love_msg_greeting, generate_chat_followups
+from main import get_today_love_msg_greeting, generate_chat_followups, answer_image_question
 
 app = FastAPI(
     title="Personal Tools API", 
@@ -23,6 +23,10 @@ app.add_middleware(
 
 class ChatFollowupResponse(BaseModel):
     messages: List[str]
+
+
+class ImageQuestionResponse(BaseModel):
+    answer: str
 
 
 @app.get("/")
@@ -67,4 +71,29 @@ async def create_chat_followups(
         raise HTTPException(status_code=500, detail=f"Failed to generate follow-ups: {str(exc)}")
 
     return ChatFollowupResponse(messages=followups)
+
+
+@app.post("/image-question", response_model=ImageQuestionResponse)
+async def ask_image_question(
+    images: Optional[List[UploadFile]] = File(default=None),
+    question: Optional[str] = Form(default=None),
+):
+    """
+    Accept image(s) and a question about them, return an AI-generated answer.
+    """
+    if not images:
+        raise HTTPException(status_code=400, detail="At least one image is required")
+    
+    if not question or not question.strip():
+        raise HTTPException(status_code=400, detail="A question is required")
+
+    try:
+        answer = await answer_image_question(images, question)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to answer question: {str(exc)}")
+
+    return ImageQuestionResponse(answer=answer)
+
 
