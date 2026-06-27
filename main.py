@@ -11,7 +11,7 @@ from config import settings
 client = AsyncOpenAI(
     api_key=settings.openai_api_key,
 )
-
+model = settings.openai_model
 
 async def _file_to_image_content(images: Optional[List[UploadFile]]) -> List[dict]:
     """
@@ -95,7 +95,7 @@ async def generate_chat_followups(
     ]
 
     response = await client.beta.chat.completions.parse(
-        model="gpt-4o-mini",
+        model=model,
         messages=messages,
         max_tokens=300,
         temperature=0.6,
@@ -132,7 +132,7 @@ async def get_today_love_msg_greeting():
     )
 
     response = await client.beta.chat.completions.parse(
-        model="gpt-4o-mini",
+        model=model,
         messages=[
             {"role": "system", "content": system_msg},
             {"role": "user", "content": user_msg},
@@ -179,7 +179,7 @@ async def answer_image_question(
     ]
 
     response = await client.beta.chat.completions.parse(
-        model="gpt-4o-mini",
+        model=model,
         messages=messages,
         max_tokens=500,
         temperature=0.7,
